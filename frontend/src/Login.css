@@ -38,5 +38,17 @@
 }
 
 .login-form button:hover { background: #315442; }
+/* Plain text-link style for "Create a new account" and "Log out" */
+.login-switch {
+  margin-top: 1rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--green);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .login-status { color: var(--muted); }
 .login-status:empty { margin-top: -1.2rem; }
