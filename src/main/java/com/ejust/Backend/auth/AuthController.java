@@ -24,14 +24,16 @@ public class AuthController {
 	public record RegisterResponse(Long id, String email) {
 	}
 
-	public record LoginResponse(String email) {
+	public record LoginResponse(String token, String email) {
 	}
 
 	private final UserDao userDao;
+	private final TokenStore tokenStore;
 	private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
 
-	public AuthController(UserDao userDao) {
+	public AuthController(UserDao userDao, TokenStore tokenStore) {
 		this.userDao = userDao;
+		this.tokenStore = tokenStore;
 	}
 
 	@PostMapping("/register")
@@ -43,16 +45,16 @@ public class AuthController {
 		}
 		userDao.insert(email, encoder.encode(req.password()));
 		User user = userDao.findByEmail(email);
-		return new RegisterResponse(user.id(), user.email());
+		return new RegisterResponse(user.getId(), user.getEmail());
 	}
 
 	@PostMapping("/login")
 	public LoginResponse login(@Valid @RequestBody LoginRequest req) {
 		String email = req.email().trim().toLowerCase();
 		User user = userDao.findByEmail(email);
-		if (user == null || !encoder.matches(req.password(), user.passwordHash())) {
+		if (user == null || !encoder.matches(req.password(), user.getPasswordHash())) {
 			throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Wrong email or password");
 		}
-		return new LoginResponse(user.email());
+		return new LoginResponse(tokenStore.create(user.getEmail()), user.getEmail());
 	}
 }
