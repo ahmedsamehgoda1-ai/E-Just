@@ -18,4 +18,6 @@ export const historySimulationNames = {
   PENDULUM: 'Simple pendulum',
   PROJECTILE: 'Projectile motion',
   OHM: 'Ohm’s law',
+  STRESS_STRAIN: 'Stress and strain',
+  WAVES: 'Waves and superposition',
 }

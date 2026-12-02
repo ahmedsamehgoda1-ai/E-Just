@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef } from 'react'
+import useSaveHistory from './useSaveHistory'
 
 export default function HooksLaw() {
     const [k, setK] = useState(50)
     const [displacement, setDisplacement] = useState(100)
+    useSaveHistory('HOOKE', { k, displacement })
     const canvasRef = useRef(null)
 
     const force = ((k * displacement) / 100).toFixed(2)

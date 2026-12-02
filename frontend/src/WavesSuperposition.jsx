@@ -1,10 +1,12 @@
 import { useState, useEffect, useRef } from 'react'
+import useSaveHistory from './useSaveHistory'
 
 export default function WavesSuperposition() {
     const [f1, setF1] = useState(1)
     const [f2, setF2] = useState(2)
     const [A1, setA1] = useState(1)
     const [A2, setA2] = useState(1)
+    useSaveHistory('WAVES', { f1, f2, A1, A2 })
     const canvasRef = useRef(null)
     const animRef = useRef(null)
     const tRef = useRef(0)

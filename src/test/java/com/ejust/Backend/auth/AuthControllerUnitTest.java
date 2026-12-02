@@ -14,7 +14,7 @@ import static org.mockito.Mockito.*;
 class AuthControllerUnitTest {
 
     private final UserDao dao = mock(UserDao.class);
-    private final AuthController controller = new AuthController(dao);
+    private final AuthController controller = new AuthController(dao, new TokenStore());
 
     @Test
     void register_savesAHashedPasswordAndReturnsTheNewUser() {

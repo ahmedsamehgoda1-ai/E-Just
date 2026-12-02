@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef } from 'react'
+import useSaveHistory from './useSaveHistory'
 
 export default function ProjectileMotion() {
     const [v0, setV0] = useState(20)
     const [angle, setAngle] = useState(45)
+    useSaveHistory('PROJECTILE', { v0, angle })
     const canvasRef = useRef(null)
 
     const rad = angle * Math.PI / 180

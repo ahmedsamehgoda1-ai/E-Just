@@ -1,5 +1,5 @@
 // All calls to the Spring Boot backend live here, so the rest of the app never repeats the URL.
-const API_URL = 'http://localhost:8080/api'
+const API_URL = 'http://localhost:8085/api'
 
 // The token and email are kept in localStorage so the user stays logged in after a page refresh.
 export const getToken = () => localStorage.getItem('token')

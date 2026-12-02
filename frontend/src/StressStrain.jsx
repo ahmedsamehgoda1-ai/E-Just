@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef } from 'react'
+import useSaveHistory from './useSaveHistory'
 
 export default function StressStrain() {
     const [E, setE] = useState(200)
     const [strain, setStrain] = useState(0.005)
+    useSaveHistory('STRESS_STRAIN', { E, strain })
     const canvasRef = useRef(null)
     const stress = (E * 1e9 * strain / 1e6).toFixed(2)
 

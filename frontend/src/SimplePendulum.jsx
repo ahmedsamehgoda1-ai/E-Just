@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef } from 'react'
+import useSaveHistory from './useSaveHistory'
 
 export default function SimplePendulum() {
     const [L, setL] = useState(1.0)
     const [g, setG] = useState(9.81)
+    useSaveHistory('PENDULUM', { length: L, g })
     const canvasRef = useRef(null)
     const animRef = useRef(null)
     const angleRef = useRef(Math.PI / 6)

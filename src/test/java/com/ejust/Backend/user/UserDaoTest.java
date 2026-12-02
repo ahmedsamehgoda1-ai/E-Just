@@ -30,9 +30,9 @@ class UserDaoTest {
         User user = userDao.findByEmail("a@test.com");
 
         assertNotNull(user);
-        assertNotNull(user.id());
-        assertEquals("a@test.com", user.email());
-        assertEquals("hash123", user.passwordHash());
+        assertNotNull(user.getId());
+        assertEquals("a@test.com", user.getEmail());
+        assertEquals("hash123", user.getPasswordHash());
     }
 
     @Test
@@ -47,8 +47,8 @@ class UserDaoTest {
 
         User user = userDao.findByEmail("two@test.com");
 
-        assertEquals("two@test.com", user.email());
-        assertEquals("h2", user.passwordHash());
+        assertEquals("two@test.com", user.getEmail());
+        assertEquals("h2", user.getPasswordHash());
     }
 
     @Test
@@ -56,8 +56,8 @@ class UserDaoTest {
         userDao.insert("one@test.com", "h1");
         userDao.insert("two@test.com", "h2");
 
-        assertNotEquals(userDao.findByEmail("one@test.com").id(),
-                userDao.findByEmail("two@test.com").id());
+        assertNotEquals(userDao.findByEmail("one@test.com").getId(),
+                userDao.findByEmail("two@test.com").getId());
     }
 
     @Test
@@ -72,9 +72,9 @@ class UserDaoTest {
     void userRecord_holdsItsValues() {
         User user = new User(1L, "x@test.com", "h");
 
-        assertEquals(1L, user.id());
-        assertEquals("x@test.com", user.email());
-        assertEquals("h", user.passwordHash());
+        assertEquals(1L, user.getId());
+        assertEquals("x@test.com", user.getEmail());
+        assertEquals("h", user.getPasswordHash());
         assertEquals(new User(1L, "x@test.com", "h"), user);
     }
 }

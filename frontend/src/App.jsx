@@ -2,7 +2,7 @@
 import { experimentHref, experiments } from './experiments'
 import Login from './Login'
 import History from './History'
-import { sampleHistory } from './historyData'
+import { getHistory, getToken } from './api'
 import './App.css'
 import HooksLaw from './HooksLaw'
 import StressStrain from './StressStrain'
@@ -16,7 +16,6 @@ const library = '#/'
 const reference = '#/reference'
 const login = '#/login'
 const history = '#/history'
-const emptyHistory = '#/history?empty=1'
 const getRoute = () => window.location.hash || library
 
 function Sidebar({ route }) {
@@ -168,10 +167,33 @@ function Destination({ route, experiment, title }) {
   )
 }
 
+// Loads the logged-in user's real history from the backend.
+function HistoryPage() {
+  const loggedIn = Boolean(getToken())
+  const [entries, setEntries] = useState([])
+  const [notice, setNotice] = useState(loggedIn ? 'Loading your history…' : 'Log in to see your history.')
+
+  useEffect(() => {
+    if (!loggedIn) return undefined
+    let cancelled = false
+    getHistory(50)
+      .then((data) => {
+        if (cancelled) return
+        setEntries(data)
+        setNotice('')
+      })
+      .catch((error) => {
+        if (!cancelled) setNotice(`${error.message} If the backend was restarted, log in again.`)
+      })
+    return () => { cancelled = true }
+  }, [loggedIn])
+
+  return <History libraryHref={library} entries={entries} notice={notice} />
+}
+
 export default function App() {
   const [route, setRoute] = useState(getRoute)
-  const isEmptyHistory = route === emptyHistory
-  const isHistory = route === history || isEmptyHistory
+  const isHistory = route === history
   const experiment = experiments.find(({ id }) => experimentHref(id) === route)
   const title = route === library ? 'Experiment library'
     : route === reference ? 'Equation reference'
@@ -203,11 +225,7 @@ export default function App() {
         <main className="page">
           {route === library ? <Library />
             : route === login ? <Login libraryHref={library} />
-            : isHistory ? <History libraryHref={library} entries={isEmptyHistory ? [] : sampleHistory}
-              previewLink={{
-                href: isEmptyHistory ? history : emptyHistory,
-                label: isEmptyHistory ? 'Show sample entries' : 'Preview empty history',
-              }} />
+            : isHistory ? <HistoryPage />
             : <Destination route={route} experiment={experiment} title={title} />}
         </main>
         <footer><span>Physics lab / Learn by changing things.</span><span>Educational models · Results rounded to 3 significant figures</span></footer>

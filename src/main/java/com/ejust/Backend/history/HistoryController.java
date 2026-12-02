@@ -23,7 +23,7 @@ import java.util.Set;
 public class HistoryController {
 
 	// the simulation codes we agreed on in api.md
-	private static final Set<String> CODES = Set.of("HOOKE", "PENDULUM", "PROJECTILE", "OHM");
+	private static final Set<String> CODES = Set.of("HOOKE", "PENDULUM", "PROJECTILE", "OHM", "STRESS_STRAIN", "WAVES");
 
 	public record CreateRequest(@NotBlank String simulationCode, @NotNull Map<String, Object> parameters) {
 	}

@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef } from 'react'
+import useSaveHistory from './useSaveHistory'
 
 export default function OhmsLaw() {
     const [V, setV] = useState(12)
     const [R, setR] = useState(100)
+    useSaveHistory('OHM', { V, R })
     const canvasRef = useRef(null)
 
     const I = (V / R * 1000).toFixed(2)
