@@ -292,9 +292,9 @@ class HistoryControllerTest {
     // ---------- the entry record ----------
 
     @Test
-    void historyEntry_holdsItsValues() {
+    void history_holdsItsValues() {
         java.time.LocalDateTime now = java.time.LocalDateTime.now();
-        HistoryEntry entry = new HistoryEntry(1L, "OHM", java.util.Map.of("v", 5), now);
+        History entry = new History(1L, "OHM", java.util.Map.of("v", 5), now);
 
         assertEquals(1L, entry.id());
         assertEquals("OHM", entry.simulationCode());

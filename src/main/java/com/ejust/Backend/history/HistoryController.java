@@ -40,7 +40,7 @@ public class HistoryController {
 
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
-	public HistoryEntry create(@RequestHeader(value = "Authorization", required = false) String header,
+	public History create(@RequestHeader(value = "Authorization", required = false) String header,
 							   @Valid @RequestBody CreateRequest req) {
 		User user = currentUser.fromHeader(header);
 		String code = req.simulationCode().trim().toUpperCase();
@@ -52,7 +52,7 @@ public class HistoryController {
 	}
 
 	@GetMapping
-	public List<HistoryEntry> list(@RequestHeader(value = "Authorization", required = false) String header,
+	public List<History> list(@RequestHeader(value = "Authorization", required = false) String header,
 								   @RequestParam(defaultValue = "10") int limit) {
 		User user = currentUser.fromHeader(header);
 		if (limit < 1) {
@@ -62,9 +62,9 @@ public class HistoryController {
 	}
 
 	@GetMapping("/last")
-	public HistoryEntry last(@RequestHeader(value = "Authorization", required = false) String header) {
+	public History last(@RequestHeader(value = "Authorization", required = false) String header) {
 		User user = currentUser.fromHeader(header);
-		HistoryEntry entry = historyDao.findLast(user.getId());
+		History entry = historyDao.findLast(user.getId());
 		if (entry == null) {
 			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No history yet");
 		}
@@ -72,7 +72,7 @@ public class HistoryController {
 	}
 
 	@PutMapping("/{id}")
-	public HistoryEntry update(@RequestHeader(value = "Authorization", required = false) String header,
+	public History update(@RequestHeader(value = "Authorization", required = false) String header,
 							   @PathVariable long id,
 							   @Valid @RequestBody UpdateRequest req) {
 		User user = currentUser.fromHeader(header);
