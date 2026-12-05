@@ -48,6 +48,11 @@ export const register = (email, password) => request('/auth/register', 'POST', {
 export const login = (email, password) => request('/auth/login', 'POST', { email, password })
 export const getMe = () => request('/me', 'GET')
 
+// Favourite simulations (need the logged-in token)
+export const getFavorites = () => request('/favorites', 'GET')
+export const addFavorite = (simulationCode) => request(`/favorites/${simulationCode}`, 'PUT')
+export const removeFavorite = (simulationCode) => request(`/favorites/${simulationCode}`, 'DELETE')
+
 // History CRUD (all need the logged-in token, which request() adds automatically)
 export const createHistory = (simulationCode, parameters) => request('/history', 'POST', { simulationCode, parameters })
 export const getHistory = (limit = 10) => request(`/history?limit=${limit}`, 'GET')

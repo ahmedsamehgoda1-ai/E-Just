@@ -18,8 +18,11 @@
 | GET | `/history/last` | Yes | none | `200` one history entry (the newest) | `401`, `404` no history yet |
 | PUT | `/history/{id}` | Yes | `{ "parameters": { ... } }` | `200` the updated history entry | `400` bad input, `401`, `404` not found |
 | DELETE | `/history/{id}` | Yes | none | `204` no content | `401`, `404` not found |
+| GET | `/favorites` | Yes | none | `200` list of `{ "simulationCode", "addedAt" }`, newest first | `401` |
+| PUT | `/favorites/{code}` | Yes | none | `200` the favourite. Adding it again changes nothing | `400` unknown code, `401` |
+| DELETE | `/favorites/{code}` | Yes | none | `204` no content | `401`, `404` not a favourite |
 
-History entries always belong to the logged-in user. Another user's entry gives `404`, the same as an entry that does not exist.
+History entries and favourites always belong to the logged-in user. Another user's entry gives `404`, the same as an entry that does not exist.
 
 ## Examples
 
