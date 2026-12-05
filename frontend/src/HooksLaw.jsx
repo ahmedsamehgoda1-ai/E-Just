@@ -1,154 +1,203 @@
-import { useState, useEffect, useRef } from 'react'
+import { useRef, useState } from 'react'
 import useSaveHistory from './useSaveHistory'
+import useCanvasLoop, { prefersReducedMotion } from './useCanvasLoop'
+import SimSlider from './SimSlider'
+import { approach, arrow, box, line, text } from './canvasShapes'
+import './Simulation.css'
+
+const W = 640, H = 360
+const MASS = 1 // kg
+const WALL = 40, CENTER = 340, PX_PER_M = 110, FLOOR = 160, BLOCK = 56
+const GRAPH = { left: 44, right: 500, mid: 275, half: 58 }
+const WINDOW = 6 // seconds shown on the graph
 
 export default function HooksLaw() {
-    const [k, setK] = useState(50)
-    const [displacement, setDisplacement] = useState(100)
-    useSaveHistory('HOOKE', { k, displacement })
-    const canvasRef = useRef(null)
+  const [k, setK] = useState(50)
+  const [displacement, setDisplacement] = useState(100)
+  const [held, setHeld] = useState(prefersReducedMotion)
+  const [friction, setFriction] = useState(true)
+  useSaveHistory('HOOKE', { k, displacement })
 
-    const force = ((k * displacement) / 100).toFixed(2)
+  const pull = displacement / 100
+  const force = (k * pull).toFixed(2)
+  const period = (2 * Math.PI * Math.sqrt(MASS / k)).toFixed(2)
 
-    useEffect(() => {
-        const canvas = canvasRef.current
-        const ctx = canvas.getContext('2d')
-        const W = canvas.width
-        const H = canvas.height
-        ctx.clearRect(0, 0, W, H)
+  const motion = useRef({ x: 1, v: 0, t: 0, trace: [] })
+  const dragging = useRef(false)
 
-        // Ceiling
-        ctx.fillStyle = '#888'
-        ctx.fillRect(0, 0, W, 18)
+  const canvasRef = useCanvasLoop(W, H, (ctx, dt) => {
+    const m = motion.current
 
-        // Spring zigzag
-        const cx = W / 2
-        const springTop = 18
-        const springBottom = 140 + displacement
-        const coils = 12
-        const coilWidth = 18
-        ctx.beginPath()
-        ctx.moveTo(cx, springTop)
-        for (let i = 0; i <= coils; i++) {
-            const y = springTop + ((springBottom - springTop) / coils) * i
-            const x = i % 2 === 0 ? cx - coilWidth : cx + coilWidth
-            ctx.lineTo(x, y)
-        }
-        ctx.lineTo(cx, springBottom)
-        ctx.strokeStyle = '#4a90d9'
-        ctx.lineWidth = 2.5
-        ctx.stroke()
+    if (held) {
+      m.x = approach(m.x, pull, dt, 14)
+      m.v = 0
+    } else {
+      const damping = friction ? 0.18 : 0
+      const step = dt / 20
+      for (let i = 0; i < 20; i++) {
+        m.v += (-(k / MASS) * m.x - damping * m.v) * step
+        m.x += m.v * step
+      }
+    }
+    m.t += dt
+    m.trace.push([m.t, m.x])
+    while (m.trace.length && m.t - m.trace[0][0] > WINDOW) m.trace.shift()
 
-        // Block
-        const bSize = 56
-        ctx.fillStyle = '#2563eb'
-        ctx.beginPath()
-        ctx.roundRect(cx - bSize / 2, springBottom, bSize, bSize, 6)
-        ctx.fill()
-        ctx.fillStyle = '#fff'
-        ctx.font = '13px sans-serif'
-        ctx.textAlign = 'center'
-        ctx.fillText('mass', cx, springBottom + 33)
+    const blockX = CENTER + m.x * PX_PER_M
+    const blockY = FLOOR - BLOCK
 
-        // Restoring force arrow (red, pointing up)
-        if (displacement > 10) {
-            const arrowX = cx + bSize / 2 + 14
-            const arrowBaseY = springBottom + bSize / 2
-            const arrowTipY = arrowBaseY - displacement * 0.45
-            ctx.beginPath()
-            ctx.moveTo(arrowX, arrowBaseY)
-            ctx.lineTo(arrowX, arrowTipY)
-            ctx.strokeStyle = '#ef4444'
-            ctx.lineWidth = 2
-            ctx.stroke()
-            // arrowhead
-            ctx.beginPath()
-            ctx.moveTo(arrowX, arrowTipY)
-            ctx.lineTo(arrowX - 5, arrowTipY + 10)
-            ctx.lineTo(arrowX + 5, arrowTipY + 10)
-            ctx.fillStyle = '#ef4444'
-            ctx.fill()
-            // F label
-            ctx.fillStyle = '#ef4444'
-            ctx.font = 'bold 12px sans-serif'
-            ctx.fillText('F', arrowX + 12, (arrowBaseY + arrowTipY) / 2)
-        }
+    // Wall and floor
+    box(ctx, WALL - 14, 50, 14, FLOOR - 50, '#8b9790', 2)
+    for (let y = 56; y < FLOOR; y += 12) line(ctx, WALL - 14, y + 8, WALL - 2, y - 4, '#cfd6d1', 1)
+    line(ctx, WALL - 14, FLOOR, W - 20, FLOOR, '#8b9790', 2)
 
-        // Equilibrium dashed line
-        ctx.setLineDash([4, 4])
-        ctx.beginPath()
-        ctx.moveTo(20, 140 + 100 + bSize / 2)
-        ctx.lineTo(W - 20, 140 + 100 + bSize / 2)
-        ctx.strokeStyle = '#aaa'
-        ctx.lineWidth = 1
-        ctx.stroke()
-        ctx.setLineDash([])
-        ctx.fillStyle = '#aaa'
-        ctx.font = '11px sans-serif'
-        ctx.textAlign = 'left'
-        ctx.fillText('equilibrium', 24, 140 + 100 + bSize / 2 - 5)
+    // Equilibrium and amplitude markers
+    line(ctx, CENTER, 38, CENTER, FLOOR + 6, '#9aa8a0', 1, [5, 5])
+    text(ctx, 'equilibrium  x = 0', CENTER, FLOOR + 20, { size: 11 })
+    for (const side of [-1, 1]) {
+      const mark = CENTER + side * pull * PX_PER_M
+      if (pull > 0.15) line(ctx, mark, FLOOR - 8, mark, FLOOR + 6, '#c9a227', 2)
+    }
 
-    }, [k, displacement])
+    // Spring: coil colour warms up as it is stretched or compressed
+    const start = WALL, end = blockX - BLOCK / 2, springY = FLOOR - BLOCK / 2
+    const strain = Math.min(Math.abs(m.x) / 2, 1)
+    const coils = 16
+    ctx.strokeStyle = `hsl(${210 - strain * 200}, 70%, 45%)`
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.moveTo(start, springY)
+    ctx.lineTo(start + 8, springY)
+    const span = end - start - 16
+    for (let i = 0; i < coils; i++) {
+      const x = start + 8 + (span / coils) * (i + 0.5)
+      ctx.lineTo(x, springY + (i % 2 === 0 ? -16 : 16))
+    }
+    ctx.lineTo(end - 8, springY)
+    ctx.lineTo(end, springY)
+    ctx.stroke()
 
-    return (
-        <div style={{ display: 'flex', gap: '2rem', flexWrap: 'wrap', alignItems: 'flex-start', padding: '1rem 0' }}>
+    // Motion blur behind a fast block
+    if (!held && Math.abs(m.v) > 0.5) {
+      for (let i = 3; i >= 1; i--) {
+        ctx.globalAlpha = 0.07 * (4 - i)
+        box(ctx, blockX - m.v * i * 5 - BLOCK / 2, blockY, BLOCK, BLOCK, '#2563eb')
+      }
+      ctx.globalAlpha = 1
+    }
+    box(ctx, blockX - BLOCK / 2, blockY, BLOCK, BLOCK, '#2563eb')
+    text(ctx, '1 kg', blockX, blockY + BLOCK / 2 + 4, { color: '#fff', bold: true })
 
-            {/* Canvas */}
-            <canvas
-                ref={canvasRef}
-                width={240}
-                height={460}
-                style={{ border: '1px solid #e5e7eb', borderRadius: 10, background: '#f9fafb', flexShrink: 0 }}
-            />
+    // Live restoring force and velocity
+    const live = -k * m.x
+    const forceLength = Math.sign(live) * Math.sqrt(Math.abs(live)) * 7
+    arrow(ctx, blockX, blockY - 16, blockX + forceLength, blockY - 16, '#dc2626', 3.5)
+    arrow(ctx, blockX, blockY - 36, blockX + m.v * 5, blockY - 36, '#059669', 2.5)
+    text(ctx, `Force ${live.toFixed(1)} N`, 56, 24, { color: '#dc2626', align: 'left', bold: true })
+    text(ctx, `Velocity ${m.v.toFixed(2)} m/s`, 200, 24, { color: '#059669', align: 'left', bold: true })
+    text(ctx, `x = ${m.x.toFixed(2)} m`, 380, 24, { color: '#243730', align: 'left', bold: true })
+    if (held) text(ctx, 'HELD: press Release or drag the block', W - 20, 44, { color: '#a16207', align: 'right', size: 11 })
 
-            {/* Controls + readout */}
-            <div style={{ flex: 1, minWidth: 220 }}>
+    // Position-time graph
+    const { left, right, mid, half } = GRAPH
+    box(ctx, left, mid - half - 8, right - left, half * 2 + 16, '#f6f8f5', 4)
+    line(ctx, left, mid, right, mid, '#cfd6d1', 1)
+    text(ctx, '+2 m', left - 6, mid - half + 4, { size: 10, align: 'right' })
+    text(ctx, '0', left - 6, mid + 4, { size: 10, align: 'right' })
+    text(ctx, '−2 m', left - 6, mid + half + 4, { size: 10, align: 'right' })
+    text(ctx, `Position over the last ${WINDOW} s`, left, mid - half - 15, { size: 11, align: 'left' })
+    ctx.strokeStyle = '#2563eb'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    m.trace.forEach(([t, x], i) => {
+      const px = right - ((m.t - t) / WINDOW) * (right - left)
+      const py = mid - (x / 2) * half
+      if (i === 0) ctx.moveTo(px, py)
+      else ctx.lineTo(px, py)
+    })
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.arc(right, mid - (m.x / 2) * half, 4, 0, Math.PI * 2)
+    ctx.fillStyle = '#2563eb'
+    ctx.fill()
 
-                <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 10, padding: '1rem 1.25rem', marginBottom: '1.5rem' }}>
-                    <p style={{ margin: 0, fontSize: 13, color: '#3b82f6', fontWeight: 600 }}>F = kx</p>
-                    <p style={{ margin: '0.4rem 0 0', fontSize: 28, fontWeight: 700, color: '#1e3a8a' }}>{force} N</p>
-                    <p style={{ margin: '0.25rem 0 0', fontSize: 13, color: '#6b7280' }}>
-                        k = {k} N/m &nbsp;·&nbsp; x = {(displacement / 100).toFixed(2)} m
-                    </p>
-                </div>
+    // Energy bars
+    const spring = 0.5 * k * m.x ** 2
+    const kinetic = 0.5 * MASS * m.v ** 2
+    const full = Math.max(0.5 * k * Math.max(pull, Math.abs(m.x)) ** 2, spring + kinetic, 0.001)
+    const base = mid + half + 8, tall = half * 2
+    ;[[spring, 'Spring', '#d97706', 540], [kinetic, 'Kinetic', '#059669', 590]].forEach(([value, label, color, x]) => {
+      box(ctx, x - 14, base - tall, 28, tall, '#eef1ec', 3)
+      const h = (value / full) * tall
+      box(ctx, x - 14, base - h, 28, h, color, 3)
+      text(ctx, label, x, base + 15, { size: 11 })
+      text(ctx, `${value.toFixed(1)} J`, x, base - tall - 7, { size: 11 })
+    })
+  })
 
-                <div style={{ marginBottom: '1.25rem' }}>
-                    <label style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 6 }}>
-                        <span>Spring constant k</span>
-                        <span style={{ color: '#6b7280' }}>{k} N/m</span>
-                    </label>
-                    <input
-                        type="range" min="5" max="200" value={k}
-                        onChange={e => setK(Number(e.target.value))}
-                        style={{ width: '100%' }}
-                    />
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#9ca3af' }}>
-                        <span>soft</span><span>stiff</span>
-                    </div>
-                </div>
+  function toCanvas(event) {
+    const rect = event.currentTarget.getBoundingClientRect()
+    return { x: ((event.clientX - rect.left) / rect.width) * W, y: ((event.clientY - rect.top) / rect.height) * H }
+  }
 
-                <div style={{ marginBottom: '1.25rem' }}>
-                    <label style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 6 }}>
-                        <span>Displacement x</span>
-                        <span style={{ color: '#6b7280' }}>{(displacement / 100).toFixed(2)} m</span>
-                    </label>
-                    <input
-                        type="range" min="0" max="200" value={displacement}
-                        onChange={e => setDisplacement(Number(e.target.value))}
-                        style={{ width: '100%' }}
-                    />
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#9ca3af' }}>
-                        <span>0 m</span><span>2.00 m</span>
-                    </div>
-                </div>
+  function dragTo(x) {
+    setDisplacement(Math.round(Math.min(Math.max((x - CENTER) / PX_PER_M, 0), 2) * 100))
+  }
 
-                <div style={{ background: '#f3f4f6', borderRadius: 8, padding: '0.75rem 1rem', fontSize: 13, color: '#6b7280', lineHeight: 1.6 }}>
-                    <strong style={{ color: '#374151' }}>How to read this:</strong><br />
-                    Move the displacement slider to stretch the spring.
-                    A stiffer spring (higher k) needs more force for the same stretch.
-                    The red arrow shows the restoring force pulling the mass back.
-                </div>
+  function onPointerDown(event) {
+    const point = toCanvas(event)
+    const blockX = CENTER + motion.current.x * PX_PER_M
+    if (Math.abs(point.x - blockX) > BLOCK || point.y < FLOOR - BLOCK - 20 || point.y > FLOOR + 10) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    dragging.current = true
+    setHeld(true)
+    dragTo(point.x)
+  }
 
-            </div>
-        </div>
-    )
+  function onPointerEnd() {
+    if (!dragging.current) return
+    dragging.current = false
+    setHeld(false)
+  }
+
+  function release() {
+    motion.current.x = pull
+    motion.current.v = 0
+    setHeld(false)
+  }
+
+  return (
+    <div className="sim">
+      <canvas
+        ref={canvasRef}
+        className="sim-canvas draggable"
+        style={{ aspectRatio: `${W} / ${H}` }}
+        role="img"
+        aria-label="A block on a spring oscillating, with force and velocity arrows, a position graph and energy bars"
+        onPointerDown={onPointerDown}
+        onPointerMove={(event) => { if (dragging.current) dragTo(toCanvas(event).x) }}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
+      />
+      <div className="sim-actions">
+        <button type="button" className="primary" onClick={release}>Release</button>
+        <button type="button" aria-pressed={held} onClick={() => setHeld(true)}>Pull and hold</button>
+        <button type="button" aria-pressed={friction} onClick={() => setFriction(!friction)}>Friction {friction ? 'on' : 'off'}</button>
+      </div>
+      <div className="sim-readout">
+        <div><span>Force to hold at x (F = kx)</span><strong>{force} N</strong></div>
+        <div><span>Pull x</span><strong>{pull.toFixed(2)} m</strong></div>
+        <div><span>Period T = 2π√(m/k)</span><strong>{period} s</strong></div>
+      </div>
+      <div className="sim-controls">
+        <SimSlider label="Spring constant k" display={`${k} N/m`} ends={['soft', 'stiff']}
+          min="5" max="200" value={k} onChange={setK} />
+        <SimSlider label="Displacement x" display={`${pull.toFixed(2)} m`} ends={['0 m', '2.00 m']}
+          min="0" max="200" value={displacement}
+          onChange={(value) => { setHeld(true); setDisplacement(value) }}
+          onRelease={() => setHeld(false)} />
+      </div>
+      <p className="sim-note">Drag the block or move the displacement slider, then let go. The red arrow is the restoring force: it always points back to equilibrium and grows with distance. Watch energy swap between the spring and the moving mass.</p>
+    </div>
+  )
 }

@@ -35,3 +35,13 @@ CREATE TABLE IF NOT EXISTS history (
 -- Added separately so that a history table created earlier gets the link too.
 ALTER TABLE history ADD CONSTRAINT IF NOT EXISTS fk_history_simulation
     FOREIGN KEY (simulation_code) REFERENCES simulations(code);
+
+-- The simulations each user marked as a favourite. The key stops the same one being added twice.
+CREATE TABLE IF NOT EXISTS favorites (
+    user_id         BIGINT NOT NULL,
+    simulation_code VARCHAR(50) NOT NULL,
+    added_at        TIMESTAMP NOT NULL,
+    PRIMARY KEY (user_id, simulation_code),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (simulation_code) REFERENCES simulations(code)
+);
