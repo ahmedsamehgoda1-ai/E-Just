@@ -11,8 +11,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+/** Register, login, logout, and GET /me, which tells the frontend who is logged in. */
 @RestController
-@RequestMapping("/auth")
 public class AuthController {
 
 	public record RegisterRequest(@NotBlank @Email String email, @NotBlank @Size(min = 6) String password) {
@@ -27,16 +27,21 @@ public class AuthController {
 	public record LoginResponse(String token, String email) {
 	}
 
-	private final UserDao userDao;
-	private final TokenStore tokenStore;
-	private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
-
-	public AuthController(UserDao userDao, TokenStore tokenStore) {
-		this.userDao = userDao;
-		this.tokenStore = tokenStore;
+	public record MeResponse(Long id, String email) {
 	}
 
-	@PostMapping("/register")
+	private final UserDao userDao;
+	private final TokenStore tokenStore;
+	private final CurrentUser currentUser;
+	private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+
+	public AuthController(UserDao userDao, TokenStore tokenStore, CurrentUser currentUser) {
+		this.userDao = userDao;
+		this.tokenStore = tokenStore;
+		this.currentUser = currentUser;
+	}
+
+	@PostMapping("/auth/register")
 	@ResponseStatus(HttpStatus.CREATED)
 	public RegisterResponse register(@Valid @RequestBody RegisterRequest req) {
 		String email = req.email().trim().toLowerCase();
@@ -48,7 +53,7 @@ public class AuthController {
 		return new RegisterResponse(user.getId(), user.getEmail());
 	}
 
-	@PostMapping("/login")
+	@PostMapping("/auth/login")
 	public LoginResponse login(@Valid @RequestBody LoginRequest req) {
 		String email = req.email().trim().toLowerCase();
 		User user = userDao.findByEmail(email);
@@ -56,5 +61,18 @@ public class AuthController {
 			throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Wrong email or password");
 		}
 		return new LoginResponse(tokenStore.create(user.getEmail()), user.getEmail());
+	}
+
+	@PostMapping("/auth/logout")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void logout(@RequestHeader(value = "Authorization", required = false) String header) {
+		currentUser.fromHeader(header); // 401 if the token is missing or unknown
+		tokenStore.remove(currentUser.tokenFromHeader(header));
+	}
+
+	@GetMapping("/me")
+	public MeResponse me(@RequestHeader(value = "Authorization", required = false) String header) {
+		User user = currentUser.fromHeader(header);
+		return new MeResponse(user.getId(), user.getEmail());
 	}
 }

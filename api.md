@@ -10,8 +10,9 @@
 |---|---|---|---|---|---|
 | POST | `/auth/register` | No | `{ "email", "password" }` | `201` `{ "id", "email" }` | `400` invalid input, `409` email exists |
 | POST | `/auth/login` | No | `{ "email", "password" }` | `200` `{ "token", "email" }` | `400` invalid input, `401` wrong credentials |
+| POST | `/auth/logout` | Yes | none | `204` no content, the token stops working | `401` |
 | GET | `/me` | Yes | none | `200` `{ "id", "email" }` | `401` |
-| GET | `/simulations` | No | none | `200` list of `{ "code", "name", "category", "description", "formula" }` | none. **Not implemented yet** |
+| GET | `/simulations` | No | none | `200` list of `{ "code", "name", "category", "description", "formula" }` | none |
 | POST | `/history` | Yes | `{ "simulationCode", "parameters": { ... } }` | `201` `{ "id", "simulationCode", "parameters", "viewedAt" }` | `400` bad input or unknown code, `401` |
 | GET | `/history?limit=10` | Yes | none | `200` list of history entries, newest first (`limit` optional, default 10, must be at least 1) | `400` bad limit, `401` |
 | GET | `/history/last` | Yes | none | `200` one history entry (the newest) | `401`, `404` no history yet |
@@ -33,7 +34,7 @@ The password must be at least 6 characters.
 { "token": "3f2b8c1e-5d4a-4e7b-9c1d-0a6e2f8b7d41", "email": "ahmed@example.com" }
 ```
 
-### GET `/simulations` response (planned, not implemented yet)
+### GET `/simulations` response (first item shown)
 ```json
 [
   {
@@ -85,9 +86,9 @@ Response: the full updated entry, in the same format as the POST response.
 
 | Topic | Rule |
 |---|---|
-| Token | A random string kept in the backend's memory. It never expires, but it is lost when the backend restarts. After a restart the user has to log in again |
+| Token | A random string kept in the backend's memory. It is removed at logout. It never expires on its own, but it is lost when the backend restarts. After a restart the user has to log in again |
 | User identity | Always comes from the token. The frontend never sends a user ID |
-| `simulationCode` | Uppercase and fixed: `HOOKE`, `PENDULUM`, `PROJECTILE`, `OHM`, `STRESS_STRAIN`, `WAVES`. Anything else gives `400`. A new experiment needs its code added to `CODES` in `HistoryController.java` and to this file |
+| `simulationCode` | Uppercase and fixed: `HOOKE`, `PENDULUM`, `PROJECTILE`, `OHM`, `STRESS_STRAIN`, `WAVES`. Anything else gives `400`. A new experiment needs a row added to `schema.sql` and to this file |
 | `parameters` | Plain JSON object with numbers only. Each simulation owner defines the keys (see below) |
 | Dates | ISO 8601 |
 | CORS | Backend allows `http://localhost:5173` |

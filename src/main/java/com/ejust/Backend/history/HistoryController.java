@@ -1,6 +1,7 @@
 package com.ejust.Backend.history;
 
 import com.ejust.Backend.auth.CurrentUser;
+import com.ejust.Backend.simulation.SimulationDao;
 import com.ejust.Backend.user.User;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -11,7 +12,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * The history of the logged-in user (CRUD).
@@ -22,9 +22,6 @@ import java.util.Set;
 @RequestMapping("/history")
 public class HistoryController {
 
-	// the simulation codes we agreed on in api.md
-	private static final Set<String> CODES = Set.of("HOOKE", "PENDULUM", "PROJECTILE", "OHM", "STRESS_STRAIN", "WAVES");
-
 	public record CreateRequest(@NotBlank String simulationCode, @NotNull Map<String, Object> parameters) {
 	}
 
@@ -32,10 +29,12 @@ public class HistoryController {
 	}
 
 	private final HistoryDao historyDao;
+	private final SimulationDao simulationDao;
 	private final CurrentUser currentUser;
 
-	public HistoryController(HistoryDao historyDao, CurrentUser currentUser) {
+	public HistoryController(HistoryDao historyDao, SimulationDao simulationDao, CurrentUser currentUser) {
 		this.historyDao = historyDao;
+		this.simulationDao = simulationDao;
 		this.currentUser = currentUser;
 	}
 
@@ -45,7 +44,7 @@ public class HistoryController {
 							   @Valid @RequestBody CreateRequest req) {
 		User user = currentUser.fromHeader(header);
 		String code = req.simulationCode().trim().toUpperCase();
-		if (!CODES.contains(code)) {
+		if (!simulationDao.exists(code)) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown simulation code");
 		}
 		checkNumbers(req.parameters());

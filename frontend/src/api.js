@@ -10,9 +10,16 @@ export function saveLogin({ token, email }) {
   localStorage.setItem('email', email)
 }
 
-export function logout() {
-  localStorage.removeItem('token')
-  localStorage.removeItem('email')
+// Tells the backend to forget the token, then removes it from the browser.
+export async function logout() {
+  try {
+    await request('/auth/logout', 'POST')
+  } catch {
+    // Even if the server cannot be reached, the user is still logged out in this browser.
+  } finally {
+    localStorage.removeItem('token')
+    localStorage.removeItem('email')
+  }
 }
 
 // Sends a JSON request. If the backend answers with an error, we throw its "message"

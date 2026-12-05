@@ -150,4 +150,50 @@ class AuthControllerTest {
         post("/auth/login", "{\"email\":\"\",\"password\":\"\"}")
                 .andExpect(status().isBadRequest());
     }
+
+    /** Registers (if needed) and logs in, and returns the Authorization header value. */
+    private String bearer(String email) throws Exception {
+        register(email, "secret1");
+        String response = login(email, "secret1")
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return "Bearer " + com.jayway.jsonpath.JsonPath.read(response, "$.token");
+    }
+
+    private ResultActions logout(String header) throws Exception {
+        return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/auth/logout")
+                .header("Authorization", header));
+    }
+
+    private ResultActions me(String header) throws Exception {
+        return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/me")
+                .header("Authorization", header));
+    }
+
+    @Test
+    void logout_makesTheTokenStopWorking() throws Exception {
+        String token = bearer("out@test.com");
+
+        logout(token).andExpect(status().isNoContent());
+
+        me(token).andExpect(status().isUnauthorized());
+        logout(token).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void logout_onlyEndsThatLogin() throws Exception {
+        String first = bearer("two@test.com");
+        String second = bearer("two@test.com");
+
+        logout(first).andExpect(status().isNoContent());
+
+        me(second).andExpect(status().isOk());
+    }
+
+    @Test
+    void logout_withoutTokenReturns401() throws Exception {
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/auth/logout"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Not logged in"));
+    }
 }
