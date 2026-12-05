@@ -110,8 +110,35 @@ export default function SimplePendulum() {
                     <label style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 6 }}>
                         <span>Gravity g</span><span style={{ color: '#6b7280' }}>{g} m/s²</span>
                     </label>
-                    <input type="range" min="1" max="25" step="0.1" value={g} onChange={e => setG(Number(e.target.value))} style={{ width: '100%' }} />
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#9ca3af' }}><span>Moon 1.6</span><span>Jupiter 25</span></div>
+                    <input type="range" min="1" max="25" step="0.01" value={g} onChange={e => setG(Number(e.target.value))} style={{ width: '100%' }} />
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 8 }}>
+    {[
+        { name: 'Moon', value: 1.62 },
+        { name: 'Earth', value: 9.81 },
+        { name: 'Jupiter', value: 24.79 }
+    ].map(({ name, value }) => (
+        <button
+            key={name}
+            type="button"
+            onClick={() => setG(value)}
+            aria-pressed={g === value}
+            style={{
+                flex: 1,
+                padding: '8px',
+                border: '1px solid #d1d5db',
+                borderRadius: 6,
+                background: g === value ? '#dcfce7' : '#f9fafb',
+                color: '#374151',
+                cursor: 'pointer',
+                fontSize: 12
+            }}
+        >
+            {name}
+            <br />
+            {value} m/s²
+        </button>
+    ))}
+</div>
                 </div>
                 <div style={{ background: '#f3f4f6', borderRadius: 8, padding: '0.75rem 1rem', fontSize: 13, color: '#6b7280', lineHeight: 1.6 }}>
                     <strong style={{ color: '#374151' }}>How to read this:</strong><br />
