@@ -16,7 +16,7 @@ public class Functions {
 
     // ==================== Omar ====================
 
-    private static final double GRAVITY = 9.81;
+    private static final double GRAVITY = 10;
 
     public static double projectileX(double initialVelocity, double angleDegrees, double time) {
         if (time < 0) {
