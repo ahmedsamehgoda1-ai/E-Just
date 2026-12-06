@@ -197,8 +197,8 @@ The team used personal Git branches, pull requests and a shared `main` branch. T
 - [Project management workflow](docs/project-management.md)
 - [Trello board overview](docs/presentation/trello_board_overview.png)
 
-**Team:** Ahmed Sameh, Omar, Ali Khalifa and Ayaka Kobayashi.
+**Team:** Ahmed Sameh, Omar Zaki, Ali Khalifa and Ayaka Kobayashi.
 
 ## Current limitations
 
-This is an academic project designed for local development. The in-memory authentication tokens do not expire automatically, and the H2 console is intended for development use only. Further improvements include automated frontend testing and production-ready authentication and deployment.
+This is an academic project built for local development. Authentication tokens are stored in-memory and do not expire automatically. The H2 console is enabled for development purposes only. Future improvements may include automated frontend testing, production-grade authentication, and deployment configuration
