@@ -18,13 +18,17 @@ public class CurrentUser {
 		this.userDao = userDao;
 	}
 
-	/** Gives back the user, or throws 401 if there is no valid token. */
-	public User fromHeader(String header) {
+	/** Gives back the token from the header, or throws 401 if the header has none. */
+	public String tokenFromHeader(String header) {
 		if (header == null || !header.startsWith("Bearer ")) {
 			throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Not logged in");
 		}
-		String token = header.substring("Bearer ".length());
-		String email = tokenStore.findEmail(token);
+		return header.substring("Bearer ".length());
+	}
+
+	/** Gives back the user, or throws 401 if there is no valid token. */
+	public User fromHeader(String header) {
+		String email = tokenStore.findEmail(tokenFromHeader(header));
 		if (email == null) {
 			throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid token");
 		}

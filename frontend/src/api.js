@@ -1,5 +1,5 @@
 // All calls to the Spring Boot backend live here, so the rest of the app never repeats the URL.
-const API_URL = 'http://localhost:8080/api'
+const API_URL = 'http://localhost:8085/api'
 
 // The token and email are kept in localStorage so the user stays logged in after a page refresh.
 export const getToken = () => localStorage.getItem('token')
@@ -10,9 +10,16 @@ export function saveLogin({ token, email }) {
   localStorage.setItem('email', email)
 }
 
-export function logout() {
-  localStorage.removeItem('token')
-  localStorage.removeItem('email')
+// Tells the backend to forget the token, then removes it from the browser.
+export async function logout() {
+  try {
+    await request('/auth/logout', 'POST')
+  } catch {
+    // Even if the server cannot be reached, the user is still logged out in this browser.
+  } finally {
+    localStorage.removeItem('token')
+    localStorage.removeItem('email')
+  }
 }
 
 // Sends a JSON request. If the backend answers with an error, we throw its "message"
@@ -40,6 +47,11 @@ async function request(path, method, body) {
 export const register = (email, password) => request('/auth/register', 'POST', { email, password })
 export const login = (email, password) => request('/auth/login', 'POST', { email, password })
 export const getMe = () => request('/me', 'GET')
+
+// Favourite simulations (need the logged-in token)
+export const getFavorites = () => request('/favorites', 'GET')
+export const addFavorite = (simulationCode) => request(`/favorites/${simulationCode}`, 'PUT')
+export const removeFavorite = (simulationCode) => request(`/favorites/${simulationCode}`, 'DELETE')
 
 // History CRUD (all need the logged-in token, which request() adds automatically)
 export const createHistory = (simulationCode, parameters) => request('/history', 'POST', { simulationCode, parameters })

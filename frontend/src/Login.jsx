@@ -21,8 +21,8 @@ export default function Login({ libraryHref }) {
     setStatus('')
   }
 
-  function handleLogout() {
-    logout()
+  async function handleLogout() {
+    await logout()
     setLoggedInAs(null)
   }
 

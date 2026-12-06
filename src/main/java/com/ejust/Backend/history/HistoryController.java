@@ -1,6 +1,7 @@
 package com.ejust.Backend.history;
 
 import com.ejust.Backend.auth.CurrentUser;
+import com.ejust.Backend.simulation.SimulationDao;
 import com.ejust.Backend.user.User;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -11,7 +12,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * The history of the logged-in user (CRUD).
@@ -22,9 +22,6 @@ import java.util.Set;
 @RequestMapping("/history")
 public class HistoryController {
 
-	// the simulation codes we agreed on in api.md
-	private static final Set<String> CODES = Set.of("HOOKE", "PENDULUM", "PROJECTILE", "OHM");
-
 	public record CreateRequest(@NotBlank String simulationCode, @NotNull Map<String, Object> parameters) {
 	}
 
@@ -32,20 +29,22 @@ public class HistoryController {
 	}
 
 	private final HistoryDao historyDao;
+	private final SimulationDao simulationDao;
 	private final CurrentUser currentUser;
 
-	public HistoryController(HistoryDao historyDao, CurrentUser currentUser) {
+	public HistoryController(HistoryDao historyDao, SimulationDao simulationDao, CurrentUser currentUser) {
 		this.historyDao = historyDao;
+		this.simulationDao = simulationDao;
 		this.currentUser = currentUser;
 	}
 
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
-	public HistoryEntry create(@RequestHeader(value = "Authorization", required = false) String header,
+	public History create(@RequestHeader(value = "Authorization", required = false) String header,
 							   @Valid @RequestBody CreateRequest req) {
 		User user = currentUser.fromHeader(header);
 		String code = req.simulationCode().trim().toUpperCase();
-		if (!CODES.contains(code)) {
+		if (!simulationDao.exists(code)) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown simulation code");
 		}
 		checkNumbers(req.parameters());
@@ -53,7 +52,7 @@ public class HistoryController {
 	}
 
 	@GetMapping
-	public List<HistoryEntry> list(@RequestHeader(value = "Authorization", required = false) String header,
+	public List<History> list(@RequestHeader(value = "Authorization", required = false) String header,
 								   @RequestParam(defaultValue = "10") int limit) {
 		User user = currentUser.fromHeader(header);
 		if (limit < 1) {
@@ -63,9 +62,9 @@ public class HistoryController {
 	}
 
 	@GetMapping("/last")
-	public HistoryEntry last(@RequestHeader(value = "Authorization", required = false) String header) {
+	public History last(@RequestHeader(value = "Authorization", required = false) String header) {
 		User user = currentUser.fromHeader(header);
-		HistoryEntry entry = historyDao.findLast(user.getId());
+		History entry = historyDao.findLast(user.getId());
 		if (entry == null) {
 			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No history yet");
 		}
@@ -73,7 +72,7 @@ public class HistoryController {
 	}
 
 	@PutMapping("/{id}")
-	public HistoryEntry update(@RequestHeader(value = "Authorization", required = false) String header,
+	public History update(@RequestHeader(value = "Authorization", required = false) String header,
 							   @PathVariable long id,
 							   @Valid @RequestBody UpdateRequest req) {
 		User user = currentUser.fromHeader(header);

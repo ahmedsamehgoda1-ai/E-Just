@@ -8,7 +8,8 @@ import java.util.UUID;
 
 /**
  * Keeps the login tokens in memory. A token is just a random string that belongs to one email.
- * Tokens are lost when the server restarts, and they never expire (kept simple on purpose).
+ * A token is removed at logout. Tokens are also lost when the server restarts,
+ * and they never expire on their own (kept simple on purpose).
  */
 @Component
 public class TokenStore {
@@ -24,5 +25,10 @@ public class TokenStore {
 	/** Returns the email that owns this token, or null if we don't know the token. */
 	public synchronized String findEmail(String token) {
 		return tokens.get(token);
+	}
+
+	/** Forgets the token, so it can't be used anymore (logout). */
+	public synchronized void remove(String token) {
+		tokens.remove(token);
 	}
 }

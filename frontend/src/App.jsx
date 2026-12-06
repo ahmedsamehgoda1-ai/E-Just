@@ -2,7 +2,10 @@
 import { experimentHref, experiments } from './experiments'
 import Login from './Login'
 import History from './History'
-import { sampleHistory } from './historyData'
+import Favorites from './Favorites'
+import FavoriteButton from './FavoriteButton'
+import useFavorites from './useFavorites'
+import { getHistory, getToken } from './api'
 import './App.css'
 import HooksLaw from './HooksLaw'
 import StressStrain from './StressStrain'
@@ -16,7 +19,7 @@ const library = '#/'
 const reference = '#/reference'
 const login = '#/login'
 const history = '#/history'
-const emptyHistory = '#/history?empty=1'
+const favourites = '#/favourites'
 const getRoute = () => window.location.hash || library
 
 function Sidebar({ route }) {
@@ -25,6 +28,7 @@ function Sidebar({ route }) {
     [reference, '◫', 'Equation reference'],
     [login, '→', 'Log in'],
     [history, '◷', 'History'],
+    [favourites, '☆', 'Favourites'],
     ...experiments.slice(0, 3).map(({ id, title }, index) => [experimentHref(id), ['↔', '◷', '↕'][index], title]),
   ]
   return (
@@ -36,7 +40,7 @@ function Sidebar({ route }) {
       <nav aria-label="Main navigation">
         {links.map(([href, icon, label], index) => (
           <div key={href}>
-            {index === 4 && <p className="workbench">Your workbench</p>}
+            {index === 5 && <p className="workbench">Your workbench</p>}
             <a href={href} aria-current={route === href ? 'page' : undefined}><span aria-hidden="true">{icon}</span>{label}</a>
           </div>
         ))}
@@ -64,10 +68,11 @@ function Diagram({ experiment }) {
   )
 }
 
-function ExperimentCard({ experiment }) {
+function ExperimentCard({ experiment, favorites }) {
   return (
     <article className="card">
       <Diagram experiment={experiment} />
+      <FavoriteButton experiment={experiment} favorites={favorites} />
       <div className="card-body">
         <div className="card-meta">
           <span className={experiment.blue ? 'tag blue' : 'tag'}>{experiment.tag}</span>
@@ -83,7 +88,7 @@ function ExperimentCard({ experiment }) {
   )
 }
 
-function Library() {
+function Library({ favorites }) {
   const [filter, setFilter] = useState(filters[0])
   const [query, setQuery] = useState('')
   const term = query.trim().toLowerCase()
@@ -121,7 +126,7 @@ function Library() {
           {filters.map((option) => <button key={option} type="button" aria-pressed={filter === option} onClick={() => setFilter(option)}>{option}</button>)}
         </div>
         {visible.length > 0
-          ? <div className="card-grid">{visible.map((experiment) => <ExperimentCard key={experiment.id} experiment={experiment} />)}</div>
+          ? <div className="card-grid">{visible.map((experiment) => <ExperimentCard key={experiment.id} experiment={experiment} favorites={favorites} />)}</div>
           : <p className="empty">No matching experiments.</p>}
       </section>
       <section className="reference-banner">
@@ -143,7 +148,7 @@ function SimulationFor({ experiment }) {
   return <p className="detail-status">Interactive simulation coming soon.</p>
 }
 
-function Destination({ route, experiment, title }) {
+function Destination({ route, experiment, title, favorites }) {
   return (
     <section className="destination">
       <a className="back" href={library}>← Back to experiment library</a>
@@ -152,6 +157,7 @@ function Destination({ route, experiment, title }) {
         <article className="card detail">
           <Diagram experiment={experiment} />
           <div className="card-body">
+            <FavoriteButton experiment={experiment} favorites={favorites} withLabel />
             <p className="formula">{experiment.formula}</p>
             <p>{experiment.description}</p>
             <SimulationFor experiment={experiment} />         </div>
@@ -168,16 +174,42 @@ function Destination({ route, experiment, title }) {
   )
 }
 
+// Loads the logged-in user's real history from the backend.
+function HistoryPage() {
+  const loggedIn = Boolean(getToken())
+  const [entries, setEntries] = useState([])
+  const [notice, setNotice] = useState(loggedIn ? 'Loading your history…' : 'Log in to see your history.')
+
+  useEffect(() => {
+    if (!loggedIn) return undefined
+    let cancelled = false
+    getHistory(50)
+      .then((data) => {
+        if (cancelled) return
+        setEntries(data)
+        setNotice('')
+      })
+      .catch((error) => {
+        if (!cancelled) setNotice(`${error.message} If the backend was restarted, log in again.`)
+      })
+    return () => { cancelled = true }
+  }, [loggedIn])
+
+  return <History libraryHref={library} entries={entries} notice={notice} />
+}
+
 export default function App() {
   const [route, setRoute] = useState(getRoute)
-  const isEmptyHistory = route === emptyHistory
-  const isHistory = route === history || isEmptyHistory
+  const isHistory = route === history
   const experiment = experiments.find(({ id }) => experimentHref(id) === route)
   const title = route === library ? 'Experiment library'
     : route === reference ? 'Equation reference'
     : route === login ? 'Log in'
     : isHistory ? 'History'
+    : route === favourites ? 'Favourites'
     : experiment?.title ?? 'Page not found'
+
+  const favorites = useFavorites(route, login)
 
   useEffect(() => {
     function onHashChange() {
@@ -201,14 +233,12 @@ export default function App() {
           <p className="workspace-mode"><span aria-hidden="true">☼</span> Light workspace</p>
         </header>
         <main className="page">
-          {route === library ? <Library />
+          {favorites.error && <p className="favorites-error" role="alert">{favorites.error}</p>}
+          {route === library ? <Library favorites={favorites} />
+            : route === favourites ? <Favorites libraryHref={library} loginHref={login} favorites={favorites} />
             : route === login ? <Login libraryHref={library} />
-            : isHistory ? <History libraryHref={library} entries={isEmptyHistory ? [] : sampleHistory}
-              previewLink={{
-                href: isEmptyHistory ? history : emptyHistory,
-                label: isEmptyHistory ? 'Show sample entries' : 'Preview empty history',
-              }} />
-            : <Destination route={route} experiment={experiment} title={title} />}
+            : isHistory ? <HistoryPage />
+            : <Destination route={route} experiment={experiment} title={title} favorites={favorites} />}
         </main>
         <footer><span>Physics lab / Learn by changing things.</span><span>Educational models · Results rounded to 3 significant figures</span></footer>
       </div>

@@ -30,7 +30,7 @@ public class HistoryDao extends BaseDao {
 	}
 
 	// Create
-	public HistoryEntry insert(long userId, String simulationCode, Map<String, Object> parameters) {
+	public History insert(long userId, String simulationCode, Map<String, Object> parameters) {
 		LocalDateTime now = LocalDateTime.now().withNano(0);
 		Map<String, Object> row = Map.of(
 				"user_id", userId,
@@ -38,18 +38,18 @@ public class HistoryDao extends BaseDao {
 				"parameters", json.writeValueAsString(parameters),
 				"viewed_at", now);
 		long id = insert.executeAndReturnKey(row).longValue();
-		return new HistoryEntry(id, simulationCode, parameters, now);
+		return new History(id, simulationCode, parameters, now);
 	}
 
 	// Read: newest first
-	public List<HistoryEntry> findByUser(long userId, int limit) {
+	public List<History> findByUser(long userId, int limit) {
 		return jdbc.query("SELECT * FROM history WHERE user_id = ? ORDER BY viewed_at DESC, id DESC LIMIT ?",
 				this::mapRow, userId, limit);
 	}
 
 	/** Returns null if the user has no history yet. */
-	public HistoryEntry findLast(long userId) {
-		List<HistoryEntry> entries = findByUser(userId, 1);
+	public History findLast(long userId) {
+		List<History> entries = findByUser(userId, 1);
 		if (entries.isEmpty()) {
 			return null;
 		}
@@ -57,8 +57,8 @@ public class HistoryDao extends BaseDao {
 	}
 
 	/** Returns null if this user has no entry with this id. */
-	public HistoryEntry findById(long userId, long id) {
-		List<HistoryEntry> entries = jdbc.query("SELECT * FROM history WHERE id = ? AND user_id = ?",
+	public History findById(long userId, long id) {
+		List<History> entries = jdbc.query("SELECT * FROM history WHERE id = ? AND user_id = ?",
 				this::mapRow, id, userId);
 		if (entries.isEmpty()) {
 			return null;
@@ -79,11 +79,11 @@ public class HistoryDao extends BaseDao {
 		return rows > 0;
 	}
 
-	private HistoryEntry mapRow(ResultSet rs, int rowNum) throws SQLException {
+	private History mapRow(ResultSet rs, int rowNum) throws SQLException {
 		// the parameters are stored as JSON text, so turn them back into a Map
 		Map<String, Object> parameters = json.readValue(rs.getString("parameters"), new TypeReference<>() {
 		});
-		return new HistoryEntry(
+		return new History(
 				rs.getLong("id"),
 				rs.getString("simulation_code"),
 				parameters,

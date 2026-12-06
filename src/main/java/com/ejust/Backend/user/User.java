@@ -1,5 +1,7 @@
 package com.ejust.Backend.user;
 
+import java.util.Objects;
+
 /** One row of the users table. */
 public class User {
 
@@ -23,5 +25,23 @@ public class User {
 
 	public String getPasswordHash() {
 		return passwordHash;
+	}
+
+	@Override
+	public boolean equals(Object o) {
+		if (this == o) {
+			return true;
+		}
+		if (!(o instanceof User other)) {
+			return false;
+		}
+		return Objects.equals(id, other.id)
+				&& Objects.equals(email, other.email)
+				&& Objects.equals(passwordHash, other.passwordHash);
+	}
+
+	@Override
+	public int hashCode() {
+		return Objects.hash(id, email, passwordHash);
 	}
 }

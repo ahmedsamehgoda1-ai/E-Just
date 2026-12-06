@@ -1,103 +1,246 @@
-import { useState, useEffect, useRef } from 'react'
+import { useRef, useState } from 'react'
+import useSaveHistory from './useSaveHistory'
+import useCanvasLoop, { prefersReducedMotion } from './useCanvasLoop'
+import SimSlider from './SimSlider'
+import { dot, line, text } from './canvasShapes'
+import './Simulation.css'
+import './Waves.css'
+
+const W = 640, H = 380
+const LEFT = 24, RIGHT = 616
+const LENGTH = 20 // metres of string shown
+const SPEED = 10 // wave speed in m/s
+const UNIT = 6 // pixels per unit of amplitude
+const LANE1 = 56, LANE2 = 132, LANE3 = 268
+const INK = '#243730', MUTED = '#7b877f', HAIR = '#e4e7dc'
+const BLUE = '#3d6f99', OCHRE = '#bd7b34', GREEN = '#2f6b4f'
+const speeds = [['Slow', 0.05], ['Medium', 0.15], ['Fast', 0.4]]
+
+const toPx = (x) => LEFT + (x / LENGTH) * (RIGHT - LEFT)
+
+const presets = [
+  ['In phase', { f1: 2, f2: 2, A1: 3, A2: 3, phase: 0, opposite: false }],
+  ['Cancel out', { f1: 2, f2: 2, A1: 3, A2: 3, phase: 180, opposite: false }],
+  ['Standing wave', { f1: 2, f2: 2, A1: 3, A2: 3, phase: 0, opposite: true }],
+  ['Beats', { f1: 4, f2: 4.5, A1: 3, A2: 3, phase: 0, opposite: false }],
+]
+
+function trace(ctx, midY, y) {
+  for (let px = LEFT; px <= RIGHT; px += 2) {
+    const value = midY - y(((px - LEFT) / (RIGHT - LEFT)) * LENGTH) * UNIT
+    if (px === LEFT) ctx.moveTo(px, value)
+    else ctx.lineTo(px, value)
+  }
+}
+
+function curve(ctx, midY, y, color, width) {
+  ctx.beginPath()
+  trace(ctx, midY, y)
+  ctx.strokeStyle = color
+  ctx.lineWidth = width
+  ctx.stroke()
+}
+
+// Soft shading between a curve and its baseline.
+function shade(ctx, midY, y, color) {
+  ctx.beginPath()
+  trace(ctx, midY, y)
+  ctx.lineTo(RIGHT, midY)
+  ctx.lineTo(LEFT, midY)
+  ctx.fillStyle = color
+  ctx.fill()
+}
+
+function caption(ctx, value, x, y, color, align = 'left') {
+  ctx.fillStyle = color
+  ctx.font = 'italic 13px Georgia, "Times New Roman", serif'
+  ctx.textAlign = align
+  ctx.fillText(value, x, y)
+}
+
+function Wave({ name, color, frequency, setFrequency, amplitude, setAmplitude, children }) {
+  return (
+    <fieldset className="wave-panel" style={{ '--wave': color }}>
+      <legend>{name}</legend>
+      <p className="wave-length">λ = {(SPEED / frequency).toFixed(2)} m</p>
+      <SimSlider label="Frequency" display={`${frequency} Hz`} ends={['1 Hz', '5 Hz']}
+        min="1" max="5" step="0.5" value={frequency} onChange={setFrequency} />
+      <SimSlider label="Amplitude" display={amplitude} ends={['small', 'large']}
+        min="1" max="5" step="0.5" value={amplitude} onChange={setAmplitude} />
+      {children}
+    </fieldset>
+  )
+}
 
 export default function WavesSuperposition() {
-    const [f1, setF1] = useState(1)
-    const [f2, setF2] = useState(2)
-    const [A1, setA1] = useState(1)
-    const [A2, setA2] = useState(1)
-    const canvasRef = useRef(null)
-    const animRef = useRef(null)
-    const tRef = useRef(0)
+  const [f1, setF1] = useState(1)
+  const [f2, setF2] = useState(2)
+  const [A1, setA1] = useState(2)
+  const [A2, setA2] = useState(2)
+  const [phase, setPhase] = useState(0)
+  const [opposite, setOpposite] = useState(false)
+  const [probe, setProbe] = useState(7)
+  const [playing, setPlaying] = useState(() => !prefersReducedMotion())
+  const [speed, setSpeed] = useState(0.15)
+  useSaveHistory('WAVES', { f1, f2, A1, A2 })
 
-    const v = 10
-    const lambda1 = (v / f1).toFixed(2)
-    const lambda2 = (v / f2).toFixed(2)
+  const standing = opposite && f1 === f2
+  const dragging = useRef(false)
+  const clock = useRef(0)
+  const reading = useRef(null)
 
-    useEffect(() => {
-        const canvas = canvasRef.current
-        const ctx = canvas.getContext('2d')
-        const W = canvas.width, H = canvas.height
+  const canvasRef = useCanvasLoop(W, H, (ctx, dt) => {
+    if (playing) clock.current += dt * speed
+    const t = clock.current
+    const k1 = (2 * Math.PI * f1) / SPEED, k2 = (2 * Math.PI * f2) / SPEED
+    const shift = (phase * Math.PI) / 180
+    const y1 = (x) => A1 * Math.sin(k1 * x - 2 * Math.PI * f1 * t)
+    const y2 = (x) => A2 * Math.sin(k2 * x + (opposite ? 1 : -1) * 2 * Math.PI * f2 * t + shift)
+    const sum = (x) => y1(x) + y2(x)
 
-        function draw() {
-            tRef.current += 0.025
-            ctx.clearRect(0, 0, W, H)
+    for (let x = 0; x <= LENGTH; x += 5) {
+      line(ctx, toPx(x), 18, toPx(x), 348, HAIR, 1)
+      text(ctx, `${x} m`, toPx(x), 368, { size: 10, color: MUTED, align: x === 0 ? 'left' : x === LENGTH ? 'right' : 'center' })
+    }
+    for (const mid of [LANE1, LANE2, LANE3]) line(ctx, LEFT, mid, RIGHT, mid, '#cdd4c6', 1)
+    line(ctx, 0, 174, W, 174, HAIR, 1)
 
-            const midY1 = H * 0.22
-            const midY2 = H * 0.55
-            const midY3 = H * 0.85
-            const amp = 28
-            const points1 = [], points2 = [], points3 = []
+    curve(ctx, LANE1, y1, BLUE, 2)
+    curve(ctx, LANE2, y2, OCHRE, 2)
 
-            for (let x = 0; x < W; x++) {
-                const xVal = (x / W) * 4 * Math.PI
-                const y1 = A1 * Math.sin(f1 * xVal - tRef.current)
-                const y2 = A2 * Math.sin(f2 * xVal - tRef.current * 1.3)
-                points1.push([x, midY1 - y1 * amp])
-                points2.push([x, midY2 - y2 * amp])
-                points3.push([x, midY3 - (y1 + y2) * amp * 0.6])
-            }
+    if (standing) {
+      const envelope = (x) => {
+        const angle = k1 * x + shift / 2
+        return Math.hypot((A1 + A2) * Math.sin(angle), (A2 - A1) * Math.cos(angle))
+      }
+      shade(ctx, LANE3, envelope, 'rgba(47,107,79,.08)')
+      shade(ctx, LANE3, (x) => -envelope(x), 'rgba(47,107,79,.08)')
+    } else {
+      shade(ctx, LANE3, sum, 'rgba(47,107,79,.12)')
+    }
+    curve(ctx, LANE3, sum, GREEN, 3)
 
-            const draw_wave = (points, color, label, labelY) => {
-                ctx.beginPath()
-                points.forEach(([x, y], i) => i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y))
-                ctx.strokeStyle = color
-                ctx.lineWidth = 2
-                ctx.stroke()
-                ctx.fillStyle = color
-                ctx.font = '11px sans-serif'
-                ctx.textAlign = 'left'
-                ctx.fillText(label, 6, labelY)
-            }
+    // Particles of the medium only move up and down.
+    for (let x = 1; x < LENGTH; x++) dot(ctx, toPx(x), LANE3 - sum(x) * UNIT, 2.6, GREEN)
 
-            draw_wave(points1, '#3b82f6', `Wave 1: f=${f1}Hz λ=${lambda1}m`, midY1 - amp - 8)
-            draw_wave(points2, '#10b981', `Wave 2: f=${f2}Hz λ=${lambda2}m`, midY2 - amp - 8)
-            draw_wave(points3, '#ef4444', 'Superposition', midY3 - amp * 0.6 - 8)
+    // Nodes of a standing wave never move.
+    if (standing && A1 === A2) {
+      for (let n = 0; n <= 24; n++) {
+        const x = (n * Math.PI - shift / 2) / k1
+        if (x < 0 || x > LENGTH) continue
+        dot(ctx, toPx(x), LANE3, 4.5, INK)
+        dot(ctx, toPx(x), LANE3, 2.5, '#fcfbf7')
+      }
+    }
 
-            // Dividers
-            ctx.strokeStyle = '#e5e7eb'
-            ctx.lineWidth = 1
-            ctx.setLineDash([4, 4])
-            ;[H * 0.37, H * 0.69].forEach(y => {
-                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke()
-            })
-            ctx.setLineDash([])
+    const px = toPx(probe)
+    const a = y1(probe), b = y2(probe)
+    line(ctx, px, 18, px, 348, INK, 1, [2, 4])
+    for (const [mid, value, color] of [[LANE1, a, BLUE], [LANE2, b, OCHRE], [LANE3, a + b, INK]]) {
+      dot(ctx, px, mid - value * UNIT, 6, '#fcfbf7')
+      dot(ctx, px, mid - value * UNIT, 4, color)
+    }
+    dot(ctx, px, 14, 5, INK)
 
-            animRef.current = requestAnimationFrame(draw)
-        }
+    caption(ctx, 'first wave', LEFT + 4, 19, BLUE)
+    caption(ctx, opposite ? 'second wave, travelling left' : 'second wave', LEFT + 4, 95, OCHRE)
+    caption(ctx, standing ? 'together: a standing wave' : 'together', LEFT + 4, 197, GREEN)
+    if (!opposite && f1 !== f2) caption(ctx, `beat frequency ${Math.abs(f1 - f2)} Hz`, RIGHT - 4, 197, MUTED, 'right')
 
-        animRef.current = requestAnimationFrame(draw)
-        return () => cancelAnimationFrame(animRef.current)
-    }, [f1, f2, A1, A2, lambda1, lambda2])
+    const [first, second, total] = reading.current.children
+    first.textContent = a.toFixed(1)
+    second.textContent = b.toFixed(1)
+    total.textContent = (a + b).toFixed(1)
+  })
 
-    return (
-        <div style={{ display: 'flex', gap: '2rem', flexWrap: 'wrap', alignItems: 'flex-start', padding: '1rem 0' }}>
-            <canvas ref={canvasRef} width={300} height={300}
-                    style={{ border: '1px solid #e5e7eb', borderRadius: 10, background: '#f9fafb', flexShrink: 0 }} />
-            <div style={{ flex: 1, minWidth: 220 }}>
-                <div style={{ background: '#fdf2f8', border: '1px solid #f0abfc', borderRadius: 10, padding: '1rem 1.25rem', marginBottom: '1.5rem' }}>
-                    <p style={{ margin: 0, fontSize: 13, color: '#a21caf', fontWeight: 600 }}>v = fλ</p>
-                    <p style={{ margin: '0.25rem 0 0', fontSize: 13, color: '#6b7280' }}>Wave 1: λ = {lambda1} m &nbsp;·&nbsp; Wave 2: λ = {lambda2} m</p>
-                    <p style={{ margin: '0.15rem 0 0', fontSize: 12, color: '#9ca3af' }}>v = {v} m/s (fixed)</p>
-                </div>
-                {[
-                    ['Wave 1 frequency', f1, setF1, '1 Hz', '5 Hz'],
-                    ['Wave 1 amplitude', A1, setA1, 'small', 'large'],
-                    ['Wave 2 frequency', f2, setF2, '1 Hz', '5 Hz'],
-                    ['Wave 2 amplitude', A2, setA2, 'small', 'large'],
-                ].map(([label, val, setter, lo, hi], i) => (
-                    <div key={i} style={{ marginBottom: '1rem' }}>
-                        <label style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>
-                            <span>{label}</span><span style={{ color: '#6b7280' }}>{val}</span>
-                        </label>
-                        <input type="range" min="1" max="5" step="0.5" value={val} onChange={e => setter(Number(e.target.value))} style={{ width: '100%' }} />
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#9ca3af' }}><span>{lo}</span><span>{hi}</span></div>
-                    </div>
-                ))}
-                <div style={{ background: '#f3f4f6', borderRadius: 8, padding: '0.75rem 1rem', fontSize: 13, color: '#6b7280', lineHeight: 1.6 }}>
-                    <strong style={{ color: '#374151' }}>How to read this:</strong><br />
-                    The red wave is the sum of blue and green. When frequencies match, you see a standing wave pattern.
-                </div>
-            </div>
+  function moveProbe(event) {
+    const rect = event.currentTarget.getBoundingClientRect()
+    const px = ((event.clientX - rect.left) / rect.width) * W
+    const x = ((px - LEFT) / (RIGHT - LEFT)) * LENGTH
+    setProbe(Math.round(Math.min(Math.max(x, 0), LENGTH) * 10) / 10)
+  }
+
+  function apply(values) {
+    setF1(values.f1)
+    setF2(values.f2)
+    setA1(values.A1)
+    setA2(values.A2)
+    setPhase(values.phase)
+    setOpposite(values.opposite)
+    clock.current = 0.1 / values.f1
+    setPlaying(true)
+  }
+
+  function nudgeProbe(event) {
+    const step = { ArrowLeft: -0.1, ArrowRight: 0.1 }[event.key]
+    if (!step) return
+    event.preventDefault()
+    setProbe((value) => Math.round(Math.min(Math.max(value + step, 0), LENGTH) * 10) / 10)
+  }
+
+  return (
+    <div className="sim">
+      <div className="wave-toolbar">
+        <div className="wave-segments" role="group" aria-label="Examples">
+          {presets.map(([name, values]) => (
+            <button key={name} type="button"
+              aria-pressed={f1 === values.f1 && f2 === values.f2 && A1 === values.A1 && A2 === values.A2 && phase === values.phase && opposite === values.opposite}
+              onClick={() => apply(values)}>{name}</button>
+          ))}
         </div>
-    )
+        <div className="wave-segments" role="group" aria-label="Playback">
+          <button type="button" onClick={() => setPlaying(!playing)}>{playing ? 'Pause' : 'Play'}</button>
+          {speeds.map(([name, value]) => (
+            <button key={name} type="button" aria-pressed={speed === value} onClick={() => setSpeed(value)}>{name}</button>
+          ))}
+        </div>
+      </div>
+
+      <figure className="wave-stage">
+        <canvas
+          ref={canvasRef}
+          style={{ aspectRatio: `${W} / ${H}` }}
+          tabIndex={0}
+          role="slider"
+          aria-label="Probe position on two waves and their sum. Use the left and right arrow keys to move it."
+          aria-valuemin={0}
+          aria-valuemax={LENGTH}
+          aria-valuenow={probe}
+          aria-valuetext={`${probe.toFixed(1)} metres`}
+          onKeyDown={nudgeProbe}
+          onPointerDown={(event) => {
+            event.currentTarget.setPointerCapture(event.pointerId)
+            dragging.current = true
+            moveProbe(event)
+          }}
+          onPointerMove={(event) => { if (dragging.current) moveProbe(event) }}
+          onPointerUp={() => { dragging.current = false }}
+          onPointerCancel={() => { dragging.current = false }}
+        />
+        <figcaption>
+          <span>At {probe.toFixed(1)} m</span>
+          <span className="wave-sum" ref={reading}>
+            <b style={{ color: BLUE }} />
+            <b style={{ color: OCHRE }} />
+            <b style={{ color: GREEN }} />
+          </span>
+          <span>drag to move</span>
+        </figcaption>
+      </figure>
+
+      <div className="wave-panels">
+        <Wave name="First wave" color={BLUE} frequency={f1} setFrequency={setF1} amplitude={A1} setAmplitude={setA1}>
+          <p className="wave-hint">Both waves travel at v = {SPEED} m/s, so a higher frequency gives a shorter wavelength.</p>
+        </Wave>
+        <Wave name="Second wave" color={OCHRE} frequency={f2} setFrequency={setF2} amplitude={A2} setAmplitude={setA2}>
+          <SimSlider label="Phase shift" display={`${phase}°`} ends={['0°', '360°']}
+            min="0" max="360" step="15" value={phase} onChange={setPhase} />
+          <div className="wave-segments" role="group" aria-label="Direction of the second wave">
+            <button type="button" aria-pressed={!opposite} onClick={() => setOpposite(false)}>Travels right</button>
+            <button type="button" aria-pressed={opposite} onClick={() => setOpposite(true)}>Travels left</button>
+          </div>
+        </Wave>
+      </div>
+    </div>
+  )
 }

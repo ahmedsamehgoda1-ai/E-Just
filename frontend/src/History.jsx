@@ -29,7 +29,7 @@ function HistoryEntry({ entry }) {
   )
 }
 
-export default function History({ libraryHref, entries, previewLink }) {
+export default function History({ libraryHref, entries, notice, previewLink }) {
   return (
     <section className="history-page" aria-labelledby="history-title">
       <a className="back" href={libraryHref}>← Back to experiment library</a>
@@ -44,6 +44,10 @@ export default function History({ libraryHref, entries, previewLink }) {
         <ol className="history-list" aria-label="Recent simulations, newest first">
           {entries.map((entry) => <HistoryEntry key={entry.id} entry={entry} />)}
         </ol>
+      ) : notice ? (
+        <div className="history-card">
+          <p role="status">{notice}</p>
+        </div>
       ) : (
         <div className="history-card">
           <h2>No simulation history yet</h2>
